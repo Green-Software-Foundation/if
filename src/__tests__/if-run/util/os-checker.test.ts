@@ -20,6 +20,9 @@ jest.mock('../../../common/util/helpers', () => ({
         stdout: '',
       };
     }
+    if (process.env.KIND === 'linux' && process.env.REJECT === 'missing') {
+      throw new Error('spawn lsb_release ENOENT');
+    }
     if (process.env.KIND === 'win32' && process.env.REJECT === 'true')
       return {
         stdout: '',
@@ -123,6 +126,15 @@ describe('util/os-checker: ', () => {
       const expectedOSVersion = 'm.m.m';
       expect(response.os).toEqual(expectedOS);
       expect(response['os-version']).toEqual(expectedOSVersion);
+    });
+
+    it('returns info from node os on linux if `lsb_release` is missing.', async () => {
+      process.env.KIND = 'linux';
+      process.env.REJECT = 'missing';
+      expect.assertions(1);
+
+      const response = await osInfo();
+      expect(response).toEqual({os: 'linux', 'os-version': 'm.m.m'});
     });
 
     it('returns info from node os on darwin.', async () => {
