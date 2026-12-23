@@ -20,7 +20,7 @@ const {
   IF_CHECK_EXECUTING,
 } = STRINGS;
 
-const IfCheck = async () => {
+export const IfCheck = async () => {
   // Call this function with false parameter to prevent log debug messages.
   debugLogger.overrideConsoleMethods(false);
 
@@ -36,6 +36,7 @@ const IfCheck = async () => {
     } catch (error: any) {
       const fileName = path.basename(manifest);
       logStdoutFailMessage(error, fileName);
+      process.exitCode = 1;
     }
   } else {
     const failedLogs = {count: 0, message: ''};
@@ -75,9 +76,11 @@ const IfCheck = async () => {
   }
 };
 
-IfCheck().catch(error => {
-  if (error instanceof Error) {
-    logger.error(error);
-    process.exit(2);
-  }
-});
+if (require.main === module) {
+  IfCheck().catch(error => {
+    if (error instanceof Error) {
+      logger.error(error);
+      process.exit(2);
+    }
+  });
+}
