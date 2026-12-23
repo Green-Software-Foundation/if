@@ -15,7 +15,10 @@ import {execFilePromise} from '../../common/util/helpers';
  * Parses os and os-version from the response.
  */
 const getLinuxInfo = async () => {
-  const {stdout} = await execFilePromise('lsb_release', ['-id']);
+  // Many container images do not have `lsb_release`.
+  const {stdout} = await execFilePromise('lsb_release', ['-id']).catch(() => ({
+    stdout: '',
+  }));
 
   const parseLinuxVersion = (lsbReleaseResponse: string) => {
     const regex =
