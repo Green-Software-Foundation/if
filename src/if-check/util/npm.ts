@@ -1,6 +1,10 @@
 import * as path from 'node:path';
 import {execFileSync, type ExecFileSyncOptions} from 'child_process';
-import {getFileName, removeFileIfExists} from '../../common/util/fs';
+import {
+  getFileName,
+  isFileExists,
+  removeFileIfExists,
+} from '../../common/util/fs';
 import {STRINGS} from '../config';
 
 const {IF_CHECK_VERIFIED} = STRINGS;
@@ -46,9 +50,16 @@ export const executeCommands = async (manifest: string) => {
     });
 
     // Execute the if-run command
-    executeCommand('if-run', ['-m', manifest, '-o', executedManifest], {
-      stdio: 'ignore',
-    });
+    try {
+      executeCommand('if-run', ['-m', manifest, '-o', executedManifest], {
+        stdio: 'ignore',
+      });
+    } catch (error) {
+      // A failed execution can be the expected result, so compare its output too
+      if (!(await isFileExists(`${executedManifest}.yaml`))) {
+        throw error;
+      }
+    }
 
     // Execute the if-diff command
     executeCommand(

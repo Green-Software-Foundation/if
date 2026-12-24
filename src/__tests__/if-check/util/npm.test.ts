@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 const mockInfo = jest.fn();
@@ -281,6 +283,67 @@ describe('if-check/util/npm: ', () => {
         ],
         {stdio: 'inherit'}
       );
+    });
+
+    describe('when the if-run command fails: ', () => {
+      const runError = new Error('Command failed: if-run');
+      let directory: string;
+      let manifest: string;
+
+      beforeEach(() => {
+        process.argv[1] = '/path/to/if-check/index.js';
+        directory = fs.mkdtempSync(path.join(os.tmpdir(), 'if-check-'));
+        manifest = path.join(directory, 'failure.yaml');
+      });
+
+      afterEach(() => {
+        mockExecFileSync.mockReset();
+        fs.rmSync(directory, {recursive: true});
+      });
+
+      it('compares the output manifest if it is written.', async () => {
+        const executedManifest = path.join(directory, 're-failure.yaml');
+        mockExecFileSync
+          .mockImplementationOnce(() => {})
+          .mockImplementationOnce(() => {
+            fs.writeFileSync(executedManifest, 'name: failure');
+            throw runError;
+          });
+
+        await executeCommands(manifest);
+
+        expect.assertions(4);
+        expect(mockExecFileSync).toHaveBeenCalledTimes(3);
+        expect(mockExecFileSync).toHaveBeenNthCalledWith(
+          3,
+          process.execPath,
+          [
+            ...process.execArgv,
+            '/path/to/if-diff',
+            '-s',
+            executedManifest,
+            '-t',
+            manifest,
+          ],
+          {stdio: 'inherit'}
+        );
+        expect(logSpy).toHaveBeenCalledWith(
+          '✔ if-check successfully verified failure.yaml\n'
+        );
+        expect(fs.existsSync(executedManifest)).toBe(false);
+      });
+
+      it('throws the error if the output manifest is missing.', async () => {
+        mockExecFileSync
+          .mockImplementationOnce(() => {})
+          .mockImplementationOnce(() => {
+            throw runError;
+          });
+
+        expect.assertions(2);
+        await expect(executeCommands(manifest)).rejects.toBe(runError);
+        expect(mockExecFileSync).toHaveBeenCalledTimes(2);
+      });
     });
   });
 });

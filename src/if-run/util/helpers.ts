@@ -13,6 +13,7 @@ export const andHandle = (error: Error) => {
   const knownErrors = Object.keys(ERRORS);
 
   logger.error(error);
+  process.exitCode = 1;
 
   if (!knownErrors.includes(error.name)) {
     logger.error(UNSUPPORTED_ERROR(error.name));

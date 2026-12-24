@@ -57,6 +57,9 @@ const impactEngine = async () => {
 
     await exhaust(aggregatedTree, context, outputOptions);
   } catch (error) {
+    /** Doesn't call `process.exit`, so that the output manifest is still written. */
+    process.exitCode = 1;
+
     if (error instanceof Error) {
       /** Execution block exists because manifest is already processed. Set's status to `fail`. */
       envManifest.execution!.status = 'fail';
@@ -65,7 +68,7 @@ const impactEngine = async () => {
       const {tree, ...context} = envManifest;
 
       if (error.name !== 'ExhaustError') {
-        exhaust(tree, context, outputOptions);
+        await exhaust(tree, context, outputOptions);
       }
     }
   }
