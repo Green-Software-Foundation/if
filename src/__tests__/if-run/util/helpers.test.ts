@@ -33,6 +33,7 @@ describe('if-run/util/helpers: ', () => {
     afterEach(() => {
       mockWarn.mockReset();
       mockError.mockReset();
+      process.exitCode = undefined;
     });
 
     it('logs error in case of the error is known.', () => {
@@ -41,6 +42,7 @@ describe('if-run/util/helpers: ', () => {
       andHandle(new WriteFileError(message));
       expect(mockWarn).toHaveBeenCalledTimes(0);
       expect(mockError).toHaveBeenCalledTimes(1);
+      expect(process.exitCode).toBe(1);
     });
 
     it('logs error in case of the error is unknown.', () => {
