@@ -1,6 +1,8 @@
+import {mkdtemp, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import * as path from 'node:path';
 import {execFileSync, type ExecFileSyncOptions} from 'child_process';
-import {getFileName, removeFileIfExists} from '../../common/util/fs';
+import {getFileName} from '../../common/util/fs';
 import {STRINGS} from '../config';
 
 const {IF_CHECK_VERIFIED} = STRINGS;
@@ -33,16 +35,20 @@ export const executeCommands = async (manifest: string) => {
   if (!path.isAbsolute(manifest)) {
     manifest = path.resolve(process.env.CURRENT_DIR || process.cwd(), manifest);
   }
-  // Get the directory path and file name of the manifest
-  const manifestDirPath = path.dirname(manifest);
   const manifestFileName = getFileName(manifest);
+  // Create a temporary directory to not change the files next to the manifest
+  const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'if-check-'));
   // Create a path for the executed manifest file
-  const executedManifest = path.join(manifestDirPath, `re-${manifestFileName}`);
+  const executedManifest = path.join(
+    temporaryDirectory,
+    `re-${manifestFileName}.yaml`
+  );
 
   try {
-    // Execute the if-env command
-    executeCommand('if-env', ['-m', manifest], {
+    // Execute the if-env command in the temporary directory
+    executeCommand('if-env', ['-m', manifest, '--cwd'], {
       stdio: 'ignore',
+      env: {...process.env, CURRENT_DIR: temporaryDirectory},
     });
 
     // Execute the if-run command
@@ -51,18 +57,12 @@ export const executeCommands = async (manifest: string) => {
     });
 
     // Execute the if-diff command
-    executeCommand(
-      'if-diff',
-      ['-s', `${executedManifest}.yaml`, '-t', manifest],
-      {
-        stdio: 'inherit',
-      }
-    );
+    executeCommand('if-diff', ['-s', executedManifest, '-t', manifest], {
+      stdio: 'inherit',
+    });
   } finally {
-    // Remove the package.json file if it exists
-    await removeFileIfExists(`${manifestDirPath}/package.json`);
-    // Remove the executed manifest file if it exists
-    await removeFileIfExists(`${executedManifest}.yaml`);
+    // Remove the generated files
+    await rm(temporaryDirectory, {recursive: true, force: true});
   }
 
   console.log(IF_CHECK_VERIFIED(path.basename(manifest)));
